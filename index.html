@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ADMIN PANEL - LOOTSAKU</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore-compat.js"></script>
+
+    <style>
+        :root {
+            --primary: #00ff88;
+            --bg-dark: #0f172a;
+            --glass-bg: rgba(30, 41, 59, 0.95);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --text-light: #f8fafc;
+            --danger: #ff4757;
+            --warning: #ffa502;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Poppins', sans-serif; }
+
+        body { background: #0f172a; color: var(--text-light); padding: 20px; }
+        #main-content { display: none; }
+
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding-bottom: 15px; border-bottom: 1px solid var(--glass-border); }
+        .header h1 { color: var(--primary); font-size: 24px; text-transform: uppercase; letter-spacing: 1px; }
+        
+        .stats-container { display: flex; gap: 15px; margin-bottom: 20px; }
+        .stat-box { background: var(--glass-bg); padding: 20px; border-radius: 12px; border: 1px solid var(--glass-border); flex: 1; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.3); }
+        .stat-box h3 { font-size: 32px; color: var(--primary); margin-bottom: 5px; }
+        .stat-box p { font-size: 13px; color: #94a3b8; text-transform: uppercase; font-weight: 600; }
+
+        .table-container { background: var(--glass-bg); border-radius: 12px; border: 1px solid var(--glass-border); overflow-x: auto; box-shadow: 0 10px 30px rgba(0,0,0,0.3); }
+        table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; }
+        th, td { padding: 16px; border-bottom: 1px solid var(--glass-border); vertical-align: top; }
+        th { background: rgba(0,0,0,0.3); color: var(--primary); text-transform: uppercase; font-weight: 600; white-space: nowrap; }
+        tr:hover { background: rgba(255,255,255,0.05); }
+
+        .status-badge { padding: 6px 12px; border-radius: 20px; font-size: 11px; font-weight: bold; text-transform: uppercase; }
+        .status-pending { background: rgba(255, 165, 2, 0.15); color: var(--warning); border: 1px solid var(--warning); }
+        .status-selesai { background: rgba(0, 255, 136, 0.15); color: var(--primary); border: 1px solid var(--primary); }
+
+        .action-btn { padding: 8px 14px; border: none; border-radius: 6px; cursor: pointer; font-size: 11px; font-weight: 600; transition: all 0.3s ease; margin-right: 5px; text-transform: uppercase; }
+        .btn-refresh { background: #3b82f6; color: #fff; font-size: 13px; padding: 10px 20px; }
+        .btn-refresh:hover { background: #2563eb; }
+        .btn-acc { background: rgba(0, 255, 136, 0.2); color: var(--primary); border: 1px solid var(--primary); }
+        .btn-acc:hover { background: var(--primary); color: #000; }
+        .btn-del { background: rgba(255, 71, 87, 0.2); color: var(--danger); border: 1px solid var(--danger); }
+        .btn-del:hover { background: var(--danger); color: #fff; }
+
+        #loader { text-align: center; padding: 50px; color: var(--primary); display: none; font-size: 16px; font-weight: 600; }
+        .wa-link { color: #3b82f6; text-decoration: none; font-weight: 600; background: rgba(59, 130, 246, 0.1); padding: 4px 8px; border-radius: 4px; display: inline-block; margin-top: 5px; }
+        .wa-link:hover { background: #3b82f6; color: #fff; }
+
+        /* Badge Persetujuan Hukum */
+        .legal-badge {
+            display: inline-block;
+            margin-top: 6px;
+            font-size: 9.5px;
+            background: rgba(0, 255, 136, 0.05);
+            color: #00ff88;
+            padding: 4px 6px;
+            border-radius: 4px;
+            border: 1px dashed rgba(0, 255, 136, 0.4);
+            line-height: 1.3;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="main-content">
+        <div class="header">
+            <h1>🛡️ LOOTSAKU ADMIN DASHBOARD</h1>
+            <button class="action-btn btn-refresh" onclick="location.reload()">🔄 Refresh Data</button>
+        </div>
+
+        <div class="stats-container">
+            <div class="stat-box">
+                <h3 id="totalPesanan">0</h3>
+                <p>Total Pesanan Masuk</p>
+            </div>
+            <div class="stat-box">
+                <h3 id="totalPending" style="color: var(--warning);">0</h3>
+                <p>Menunggu Proses</p>
+            </div>
+            <div class="stat-box">
+                <h3 id="totalSelesai">0</h3>
+                <p>Transaksi Selesai</p>
+            </div>
+        </div>
+
+        <div class="table-container">
+            <div id="loader">⏳ Mengambil Data dari Server Firebase...</div>
+            <table id="dataTable">
+                <thead>
+                    <tr>
+                        <th>Waktu Submit</th>
+                        <th>Nama & Persetujuan</th>
+                        <th>Game & Nominal</th>
+                        <th>ID Game</th>
+                        <th>No WA (Klik)</th>
+                        <th>Jadwal & Jam COD</th>
+                        <th>Catatan Lokasi</th>
+                        <th>Status</th>
+                        <th>Tindakan</th>
+                    </tr>
+                </thead>
+                <tbody id="tableBody">
+                    </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyCEekSL7agNZx5uVI-9Tkd7pAY9A3JaijU",
+            authDomain: "cashcod-d3f7c.firebaseapp.com",
+            projectId: "cashcod-d3f7c",
+            storageBucket: "cashcod-d3f7c.firebasestorage.app",
+            messagingSenderId: "703047586119",
+            appId: "1:703047586119:web:83e6cf217acd07db84bc62"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+
+        const ADMIN_PASSWORD = "boss";
+
+        window.onload = () => {
+            Swal.fire({
+                title: 'Akses Terbatas',
+                text: 'Masukkan Password Admin LOOTSAKU:',
+                input: 'password',
+                inputAttributes: { autocapitalize: 'off' },
+                showCancelButton: false, confirmButtonText: 'LOGIN', confirmButtonColor: '#00ff88',
+                background: '#1e293b', color: '#fff', allowOutsideClick: false, allowEscapeKey: false
+            }).then((result) => {
+                if (result.value === ADMIN_PASSWORD) {
+                    document.getElementById('main-content').style.display = 'block'; 
+                    Swal.fire({ title: 'Akses Diberikan', icon: 'success', timer: 1000, showConfirmButton: false, background: '#1e293b', color: '#fff' });
+                    loadData(); 
+                } else {
+                    document.body.innerHTML = "<h1 style='color:red; text-align:center; margin-top:20%;'>🛑 AKSES DITOLAK! PASSWORD SALAH. <br><button onclick='location.reload()' style='margin-top:20px; padding:10px 20px;'>Coba Lagi</button></h1>";
+                }
+            });
+        };
+
+        function loadData() {
+            const tableBody = document.getElementById('tableBody');
+            const loader = document.getElementById('loader');
+            tableBody.innerHTML = '';
+            loader.style.display = 'block';
+
+            let countTotal = 0, countPending = 0, countSelesai = 0;
+
+            db.collection("pesanan_topup").orderBy("waktu_pesan", "desc").get().then((querySnapshot) => {
+                if(querySnapshot.empty) {
+                    tableBody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding: 30px; color: #94a3b8;">Belum ada data pesanan masuk.</td></tr>`;
+                    loader.style.display = 'none'; return;
+                }
+
+                querySnapshot.forEach((doc) => {
+                    const data = doc.data();
+                    const id = doc.id;
+                    countTotal++;
+
+                    let statusClass = data.status === "Pending" ? "status-pending" : "status-selesai";
+                    if (data.status === "Pending") countPending++;
+                    if (data.status === "Selesai") countSelesai++;
+
+                    let waktuSubmit = "-";
+                    if (data.waktu_pesan) {
+                        const dateObj = data.waktu_pesan.toDate();
+                        waktuSubmit = dateObj.toLocaleString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute:'2-digit' });
+                    }
+
+                    let formatPhone = data.phone;
+                    if(formatPhone.startsWith("0")) { formatPhone = "62" + formatPhone.substring(1); }
+
+                    // Default text jika data lama belum ada field 'persetujuan'
+                    let teksPersetujuan = data.persetujuan ? data.persetujuan : "✅ Setuju Sanksi Hukum (Pasal 378 KUHP)";
+
+                    const row = `
+                        <tr>
+                            <td style="color:#94a3b8; font-size:12px;">${waktuSubmit}</td>
+                            <td>
+                                <strong style="color:#fff; font-size:14px;">${data.nama}</strong><br>
+                                <span class="legal-badge">${teksPersetujuan}</span>
+                            </td>
+                            <td><span style="color:var(--primary); font-weight:600;">${data.game}</span><br>${data.harga_promo}</td>
+                            <td style="font-family:monospace; color:#fff;">${data.gameId}</td>
+                            <td>${data.phone}<br><a href="https://wa.me/${formatPhone}" target="_blank" class="wa-link">💬 Chat WA</a></td>
+                            <td><span style="color:#fff;">${data.tanggalOrder}</span><br><strong style="color:var(--warning);">Jam: ${data.jamOrder}</strong></td>
+                            <td style="max-width: 200px; white-space: normal; line-height: 1.4;">${data.keterangan || '-'}</td>
+                            <td><span class="status-badge ${statusClass}">${data.status}</span></td>
+                            <td>
+                                ${data.status === "Pending" ? `<button class="action-btn btn-acc" onclick="tandaiSelesai('${id}')">✔ Selesai</button><br><br>` : ''}
+                                <button class="action-btn btn-del" onclick="hapusData('${id}')">✖ Hapus</button>
+                            </td>
+                        </tr>
+                    `;
+                    tableBody.innerHTML += row;
+                });
+
+                document.getElementById('totalPesanan').innerText = countTotal;
+                document.getElementById('totalPending').innerText = countPending;
+                document.getElementById('totalSelesai').innerText = countSelesai;
+                loader.style.display = 'none';
+
+            }).catch((error) => {
+                console.error("Error: ", error);
+                loader.style.display = 'none';
+                Swal.fire('Gagal Memuat Data', 'Pastikan Firestore Rules diizinkan untuk read.', 'error');
+            });
+        }
+
+        function tandaiSelesai(id) {
+            Swal.fire({
+                title: 'Konfirmasi Selesai?', text: "Apakah pesanan ini sudah berhasil di-topup dan uang cash sudah diterima?",
+                icon: 'question', showCancelButton: true, confirmButtonColor: '#00ff88', cancelButtonColor: '#475569',
+                confirmButtonText: 'Ya, Selesai!', background: '#1e293b', color: '#fff'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    db.collection("pesanan_topup").doc(id).update({ status: "Selesai" }).then(() => {
+                        Swal.fire({ title: 'Sukses!', text: 'Status pesanan diperbarui.', icon: 'success', timer: 1500, showConfirmButton: false, background: '#1e293b', color: '#fff' });
+                        loadData(); 
+                    });
+                }
+            });
+        }
+
+        function hapusData(id) {
+            Swal.fire({
+                title: 'Hapus Pesanan?', text: "Data pesanan ini akan dihapus secara permanen!",
+                icon: 'warning', showCancelButton: true, confirmButtonColor: '#ff4757', cancelButtonColor: '#475569',
+                confirmButtonText: 'Ya, Hapus!', background: '#1e293b', color: '#fff'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    db.collection("pesanan_topup").doc(id).delete().then(() => {
+                        Swal.fire({ title: 'Terhapus!', text: 'Data berhasil dibuang.', icon: 'success', timer: 1500, showConfirmButton: false, background: '#1e293b', color: '#fff' });
+                        loadData(); 
+                    });
+                }
+            });
+        }
+    </script>
+</body>
+      </html>
